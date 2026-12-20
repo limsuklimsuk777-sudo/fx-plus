@@ -86,6 +86,14 @@ h1{font-size:20px;margin:0}
 body.reo .mv{display:flex}
 body.reo .row input{display:none}
 .mv button{border:none;background:rgba(127,127,127,.28);color:inherit;border-radius:8px;width:40px;height:40px;font-size:16px;font-family:inherit}
+.hero{margin:12px 16px;border-radius:16px;padding:18px;text-align:center;background:var(--active);color:#fff}
+.hero[hidden]{display:none}
+.hero .l{font-size:15px;opacity:.9}
+.hero .big{font-size:56px;font-weight:800;line-height:1.1;margin:6px 0;color:#ffe08a;word-break:break-all}
+.hero .sub{font-size:16px;opacity:.95}
+.hero .row2{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.35);font-size:15px}
+.hero .row2 b{font-size:22px}
+#ovt{white-space:pre-line;text-align:left;line-height:1.6}
 </style>
 </head>
 <body>
@@ -99,6 +107,7 @@ body.reo .row input{display:none}
   <button class="manage" id="manage" type="button">✏️ 통화 관리</button>
   <button class="manage" id="reo" type="button">↕️ 순서 변경</button>
   <button class="manage" id="toCalc" type="button">🇪🇬 이집트 거스름돈 계산기</button>
+  <button class="manage" id="iosHelp" type="button">📲 아이폰에 설치하는 방법</button>
   <div class="hint">입력할 통화 칸을 누르고 금액을 쓰면 나머지가 바로 계산돼요.</div>
 </div>
 
@@ -114,6 +123,9 @@ body.reo .row input{display:none}
       <label for="cprice">물건 가격</label>
       <div class="cr"><span class="cu">EGP</span><input id="cprice" type="number" inputmode="decimal" placeholder="예: 350"></div>
     </div>
+  </div>
+  <div class="hero" id="cneed" hidden></div>
+  <div class="cc">
     <div class="cf">
       <label for="cusd">내는 달러</label>
       <div class="cr"><span class="cu">USD</span><input id="cusd" type="number" inputmode="decimal" placeholder="예: 10"></div>
@@ -129,7 +141,6 @@ body.reo .row input{display:none}
       <div class="cs" id="crstat"></div>
     </div>
   </div>
-  <div class="cc cd" id="cneed" hidden></div>
   <div class="res idle" id="cres"></div>
   <div class="cc cd" id="cdet" hidden></div>
 </div>
@@ -282,7 +293,7 @@ body.reo .row input{display:none}
   ib.addEventListener("click",async function(){if(!dp)return;dp.prompt();try{await dp.userChoice;}catch(x){}dp=null;ib.hidden=true;});
   window.addEventListener("appinstalled",function(){ib.hidden=true;});
   var ov=$("ov"),ot=$("ovt"),ob=$("ovgo"),ox=$("ovx");
-  function closeOv(){ov.hidden=true;ob.hidden=false;try{history.replaceState(null,"",location.pathname);}catch(e){}}
+  function closeOv(){ov.hidden=true;ob.hidden=false;ot.textContent="환율 변환기를 홈 화면에 설치할까요?";try{history.replaceState(null,"",location.pathname);}catch(e){}}
   ob.addEventListener("click",async function(){
     if(dp){dp.prompt();try{await dp.userChoice;}catch(x){}dp=null;ib.hidden=true;closeOv();}
     else{ot.textContent="오른쪽 위 ⋮ 메뉴에서 '앱 설치' 또는 '홈 화면에 추가'를 눌러 주세요.";}
@@ -290,7 +301,8 @@ body.reo .row input{display:none}
   ox.addEventListener("click",closeOv);
   if(location.hash==="#install"&&!/KAKAOTALK/i.test(navigator.userAgent)&&!window.matchMedia("(display-mode: standalone)").matches){if(IOS)showIos();else ov.hidden=false;}
   if(IOS&&!STANDALONE&&!/KAKAOTALK/i.test(navigator.userAgent)){ib.hidden=false;ib.textContent="📲 설치";ib.addEventListener("click",showIos);}
-  function showIos(){ot.textContent="Safari 아래(또는 위)의 공유 버튼 □↑ 을 누르고 '홈 화면에 추가' → '추가'를 눌러 주세요.";ob.hidden=true;ov.hidden=false;}
+  function showIos(){ot.textContent="아이폰은 Safari에서 설치해요.\n\n1. Safari로 이 주소를 열어요 (카카오톡·앱 안 브라우저에서는 안 돼요)\n2. 아래(또는 위)의 공유 버튼 □↑ 을 눌러요\n3. '홈 화면에 추가'를 눌러요\n4. 오른쪽 위 '추가'를 눌러요";ob.hidden=true;ov.hidden=false;}
+  $("iosHelp").addEventListener("click",showIos);
   if(/KAKAOTALK/i.test(navigator.userAgent)){
     ib.hidden=false;ib.textContent="⬇️ 설치 ("+(IOS?"Safari":"Chrome")+"으로 이동)";
     ib.addEventListener("click",function(){location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.origin+location.pathname+"#install");});
@@ -305,8 +317,8 @@ body.reo .row input{display:none}
   function ccalc(){
     var p=parseFloat(cp.value),u=parseFloat(cu.value),r=parseFloat(cr.value),k=S.rates.KRW,okr=r>0;
     if(okr&&!isNaN(p)&&p>=0){
-      var need=p/r,h='<div><span>필요한 달러</span><span>$'+cf2(need)+'</span></div><div><span>달러 지폐로 낸다면</span><span>$'+Math.ceil(need)+'</span></div>';
-      if(k>0)h+='<div><span>한화 환산 (필요 금액)</span><span>약 '+Math.round(need*k).toLocaleString("en-US")+'원</span></div>';
+      var need=p/r,h='<div class="l">필요한 달러</div><div class="big">$'+cf2(need)+'</div><div class="sub">지폐로 딱 맞게 내려면 $'+Math.ceil(need)+'</div>';
+      if(k>0)h+='<div class="row2"><span>한화 환산</span><b>약 '+Math.round(need*k).toLocaleString("en-US")+'원</b></div>';
       cneed.innerHTML=h;cneed.hidden=false;
     }else cneed.hidden=true;
     if(!okr||isNaN(p)||isNaN(u)){setRes("idle","거스름돈","–",!okr?"환율을 입력하세요":"낸 달러를 입력하면 거스름돈이 나와요");cdet.hidden=true;return;}
