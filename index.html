@@ -65,10 +65,25 @@ h1{font-size:20px;margin:0}
 .ovb p{margin:0 0 16px;font-size:16px}
 .ovb button{width:100%;padding:14px;border:none;border-radius:12px;background:var(--accent);color:#fff;font-size:18px;font-weight:700;font-family:inherit}
 .ovb .x{background:transparent;color:var(--muted);font-size:14px;font-weight:400;margin-top:8px}
+.cc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 16px}
+.cc label{display:block;font-size:14px;color:var(--muted);margin-bottom:6px}
+.cf{margin-bottom:14px}.cf:last-child{margin-bottom:0}
+.cr{display:flex;align-items:center;gap:8px}
+.cu{min-width:44px;font-weight:700;color:var(--accent)}
+.cc input{width:100%;font-size:22px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--field);color:var(--text);font-family:inherit}
+.cq{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cq button{flex:1;min-width:60px;padding:10px 0;border:1px solid var(--line);background:var(--field);color:var(--text);border-radius:10px;font-size:15px;font-family:inherit}
+.cl{width:100%;margin-top:10px;padding:11px 0;border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:10px;font-size:15px;font-weight:600;font-family:inherit}
+.cs{font-size:12px;color:var(--muted);margin-top:6px}
+.res{border-radius:16px;padding:18px;text-align:center;margin:12px 16px}
+.res .t{font-size:14px;opacity:.9}.res .n{font-size:38px;font-weight:700;margin:4px 0;word-break:break-all}.res .s{font-size:14px;opacity:.9}
+.res.ok{background:#e3f4ea;color:#1d7a4a}.res.bad{background:#fbe7e5;color:#b3261e}.res.idle{background:var(--bar);color:var(--accent)}
+@media (prefers-color-scheme: dark){.res.ok{background:#16301f;color:#6fd49b}.res.bad{background:#3a1c19;color:#ff8b82}}
+.cd div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}.cd div:last-child{border:none}.cd span:first-child{color:var(--muted)}
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" id="main">
   <header>
     <h1>💱 환율 변환기</h1>
     <span><button class="icon" id="install" type="button" hidden style="font-size:14px;font-weight:700;color:var(--accent)">⬇️ 설치</button><button class="icon" id="refresh" type="button" aria-label="환율 새로고침">🔄</button></span>
@@ -76,7 +91,39 @@ h1{font-size:20px;margin:0}
   <div class="upd" id="upd">업데이트 확인 중…</div>
   <div id="rows"></div>
   <button class="manage" id="manage" type="button">✏️ 통화 관리</button>
+  <button class="manage" id="toCalc" type="button">🇪🇬 이집트 거스름돈 계산기</button>
   <div class="hint">입력할 통화 칸을 누르고 금액을 쓰면 나머지가 바로 계산돼요.</div>
+</div>
+
+<div class="app" id="calc" hidden>
+  <header>
+    <button class="icon" id="back" type="button" aria-label="뒤로">←</button>
+    <h1>🇪🇬 이집트 거스름돈</h1>
+    <span style="width:44px"></span>
+  </header>
+  <div class="upd">달러로 내면, 거스름돈을 이집트 파운드(EGP)로 계산해요</div>
+  <div class="cc">
+    <div class="cf">
+      <label for="cprice">물건 가격</label>
+      <div class="cr"><span class="cu">EGP</span><input id="cprice" type="number" inputmode="decimal" placeholder="예: 350"></div>
+    </div>
+    <div class="cf">
+      <label for="cusd">내는 달러</label>
+      <div class="cr"><span class="cu">USD</span><input id="cusd" type="number" inputmode="decimal" placeholder="예: 10"></div>
+      <div class="cq">
+        <button type="button" data-usd="1">$1</button><button type="button" data-usd="5">$5</button><button type="button" data-usd="10">$10</button>
+        <button type="button" data-usd="20">$20</button><button type="button" data-usd="50">$50</button><button type="button" data-usd="100">$100</button>
+      </div>
+    </div>
+    <div class="cf">
+      <label for="crate">환율 (1 USD = ? EGP)</label>
+      <div class="cr"><span class="cu">1$ =</span><input id="crate" type="number" inputmode="decimal"></div>
+      <button type="button" class="cl" id="cref">🔄 실시간 환율 가져오기</button>
+      <div class="cs" id="crstat"></div>
+    </div>
+  </div>
+  <div class="res idle" id="cres"></div>
+  <div class="cc cd" id="cdet" hidden></div>
 </div>
 
 <div class="ov" id="ov" hidden><div class="ovb"><p id="ovt">환율 변환기를 홈 화면에 설치할까요?</p><button type="button" id="ovgo">⬇️ 설치하기</button><button type="button" class="x" id="ovx">나중에</button></div></div>
@@ -184,7 +231,7 @@ h1{font-size:20px;margin:0}
       var got=0;
       for(var k in res.rates){var v=Number(res.rates[k]);if(INFO[k]&&v>0){S.rates[k]=v;got++;}}
       S.rates.USD=1;
-      if(got){S.t=res.t;S.src=res.src;save();update();status();}
+      if(got){S.t=res.t;S.src=res.src;save();update();status();manual=false;syncRate();ccalc();}
       else status("환율을 가져오지 못했어요. 저장된 환율을 쓰고 있어요.");
     }else status("환율을 가져오지 못했어요. 저장된 환율을 쓰고 있어요.");
     busy=false;refEl.textContent="🔄";
@@ -231,7 +278,31 @@ h1{font-size:20px;margin:0}
     ib.hidden=false;ib.textContent="⬇️ 설치 (Chrome으로 이동)";
     ib.addEventListener("click",function(){location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.origin+location.pathname+"#install");});
   }
-  buildRows();update();status();
+  var cv=$("calc"),mv=$("main"),cp=$("cprice"),cu=$("cusd"),cr=$("crate"),cres=$("cres"),cdet=$("cdet"),crt=$("crstat"),manual=false;
+  function cf2(n){return n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function syncRate(){
+    if(!manual){var r=S.rates.EGP;cr.value=r>0?String(Math.round(r*100)/100):"";}
+    crt.textContent=manual?"직접 입력한 환율":(S.t?"환율 기준: "+fmtDate(S.t)+" · "+S.src:"기본 환율이에요. 🔄로 최신 환율을 가져오세요");
+  }
+  function setRes(cls,t,n,m){cres.className="res "+cls;cres.innerHTML='<div class="t">'+t+'</div><div class="n">'+n+'</div><div class="s">'+m+'</div>';}
+  function ccalc(){
+    var p=parseFloat(cp.value),u=parseFloat(cu.value),r=parseFloat(cr.value);
+    if(!(r>0)||isNaN(p)||isNaN(u)){setRes("idle","거스름돈","–",!(r>0)?"환율을 입력하세요":"가격과 달러를 입력하세요");cdet.hidden=true;return;}
+    var paid=u*r,diff=paid-p;
+    if(diff>=0)setRes("ok","거스름돈",cf2(diff)+" EGP","대략 "+Math.floor(diff).toLocaleString("en-US")+" EGP를 받으면 돼요");
+    else setRes("bad","부족해요",cf2(-diff)+" EGP","약 $"+cf2(-diff/r)+" 더 필요해요");
+    cdet.hidden=false;
+    cdet.innerHTML='<div><span>낸 달러 환산</span><span>'+cf2(paid)+' EGP</span></div><div><span>물건 가격</span><span>'+cf2(p)+' EGP</span></div><div><span>가격(달러 환산)</span><span>$'+cf2(p/r)+'</span></div>';
+  }
+  [cp,cu].forEach(function(el){el.addEventListener("input",ccalc);});
+  cr.addEventListener("input",function(){manual=true;syncRate();ccalc();});
+  document.querySelectorAll(".cq button").forEach(function(b){b.addEventListener("click",function(){cu.value=b.dataset.usd;ccalc();});});
+  $("cref").addEventListener("click",function(){manual=false;syncRate();ccalc();refresh();});
+  function route(){var c=location.hash==="#calc";cv.hidden=!c;mv.hidden=c;if(c){syncRate();ccalc();window.scrollTo(0,0);}}
+  window.addEventListener("hashchange",route);
+  $("toCalc").addEventListener("click",function(){location.hash="calc";});
+  $("back").addEventListener("click",function(){try{history.replaceState(null,"",location.pathname);}catch(e){}route();});
+  buildRows();update();status();route();
   if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}
   if(Date.now()-S.t>3600000)refresh();
 })();
