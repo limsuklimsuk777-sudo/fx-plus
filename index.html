@@ -6,6 +6,8 @@
 <title>환율 변환기</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3f8fa6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="환율">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="claude:search" content="여러 나라 통화를 한 화면에서 바로 환산하는 환율 변환기 앱입니다. 한 통화에 금액을 입력하면 나머지 통화가 동시에 계산되고, 통화는 추가·삭제할 수 있으며 환율은 새로고침으로 갱신합니다. 환율 플러스 같은 모바일 환율 계산 앱과 비슷합니다.">
@@ -80,6 +82,10 @@ h1{font-size:20px;margin:0}
 .res.ok{background:#e3f4ea;color:#1d7a4a}.res.bad{background:#fbe7e5;color:#b3261e}.res.idle{background:var(--bar);color:var(--accent)}
 @media (prefers-color-scheme: dark){.res.ok{background:#16301f;color:#6fd49b}.res.bad{background:#3a1c19;color:#ff8b82}}
 .cd div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}.cd div:last-child{border:none}.cd span:first-child{color:var(--muted)}
+.mv{display:none;gap:6px}
+body.reo .mv{display:flex}
+body.reo .row input{display:none}
+.mv button{border:none;background:rgba(127,127,127,.28);color:inherit;border-radius:8px;width:40px;height:40px;font-size:16px;font-family:inherit}
 </style>
 </head>
 <body>
@@ -91,6 +97,7 @@ h1{font-size:20px;margin:0}
   <div class="upd" id="upd">업데이트 확인 중…</div>
   <div id="rows"></div>
   <button class="manage" id="manage" type="button">✏️ 통화 관리</button>
+  <button class="manage" id="reo" type="button">↕️ 순서 변경</button>
   <button class="manage" id="toCalc" type="button">🇪🇬 이집트 거스름돈 계산기</button>
   <div class="hint">입력할 통화 칸을 누르고 금액을 쓰면 나머지가 바로 계산돼요.</div>
 </div>
@@ -122,6 +129,7 @@ h1{font-size:20px;margin:0}
       <div class="cs" id="crstat"></div>
     </div>
   </div>
+  <div class="cc cd" id="cneed" hidden></div>
   <div class="res idle" id="cres"></div>
   <div class="cc cd" id="cdet" hidden></div>
 </div>
@@ -205,7 +213,12 @@ h1{font-size:20px;margin:0}
         buildRows();update();save();
         if(!(S.rates[n]>0))refresh();
       });
-      row.appendChild(fl);row.appendChild(cur);row.appendChild(inp);rowsEl.appendChild(row);
+      var mvb=document.createElement("div");mvb.className="mv";
+      [["▲",-1],["▼",1]].forEach(function(d){
+        var b=document.createElement("button");b.type="button";b.textContent=d[0];
+        b.addEventListener("click",function(){move(i,d[1]);});mvb.appendChild(b);
+      });
+      row.appendChild(fl);row.appendChild(cur);row.appendChild(inp);row.appendChild(mvb);rowsEl.appendChild(row);
     });
   }
   async function viaApi(){
@@ -262,23 +275,27 @@ h1{font-size:20px;margin:0}
     if(S.list.some(function(c){return !(S.rates[c]>0);}))refresh();
   });
 
+  var IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  var STANDALONE=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
   var dp=null,ib=$("install");
   window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;ib.hidden=false;});
   ib.addEventListener("click",async function(){if(!dp)return;dp.prompt();try{await dp.userChoice;}catch(x){}dp=null;ib.hidden=true;});
   window.addEventListener("appinstalled",function(){ib.hidden=true;});
   var ov=$("ov"),ot=$("ovt"),ob=$("ovgo"),ox=$("ovx");
-  function closeOv(){ov.hidden=true;try{history.replaceState(null,"",location.pathname);}catch(e){}}
+  function closeOv(){ov.hidden=true;ob.hidden=false;try{history.replaceState(null,"",location.pathname);}catch(e){}}
   ob.addEventListener("click",async function(){
     if(dp){dp.prompt();try{await dp.userChoice;}catch(x){}dp=null;ib.hidden=true;closeOv();}
     else{ot.textContent="오른쪽 위 ⋮ 메뉴에서 '앱 설치' 또는 '홈 화면에 추가'를 눌러 주세요.";}
   });
   ox.addEventListener("click",closeOv);
-  if(location.hash==="#install"&&!/KAKAOTALK/i.test(navigator.userAgent)&&!window.matchMedia("(display-mode: standalone)").matches){ov.hidden=false;}
+  if(location.hash==="#install"&&!/KAKAOTALK/i.test(navigator.userAgent)&&!window.matchMedia("(display-mode: standalone)").matches){if(IOS)showIos();else ov.hidden=false;}
+  if(IOS&&!STANDALONE&&!/KAKAOTALK/i.test(navigator.userAgent)){ib.hidden=false;ib.textContent="📲 설치";ib.addEventListener("click",showIos);}
+  function showIos(){ot.textContent="Safari 아래(또는 위)의 공유 버튼 □↑ 을 누르고 '홈 화면에 추가' → '추가'를 눌러 주세요.";ob.hidden=true;ov.hidden=false;}
   if(/KAKAOTALK/i.test(navigator.userAgent)){
-    ib.hidden=false;ib.textContent="⬇️ 설치 (Chrome으로 이동)";
+    ib.hidden=false;ib.textContent="⬇️ 설치 ("+(IOS?"Safari":"Chrome")+"으로 이동)";
     ib.addEventListener("click",function(){location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.origin+location.pathname+"#install");});
   }
-  var cv=$("calc"),mv=$("main"),cp=$("cprice"),cu=$("cusd"),cr=$("crate"),cres=$("cres"),cdet=$("cdet"),crt=$("crstat"),manual=false;
+  var cv=$("calc"),mv=$("main"),cp=$("cprice"),cu=$("cusd"),cr=$("crate"),cres=$("cres"),cdet=$("cdet"),cneed=$("cneed"),crt=$("crstat"),manual=false;
   function cf2(n){return n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
   function syncRate(){
     if(!manual){var r=S.rates.EGP;cr.value=r>0?String(Math.round(r*100)/100):"";}
@@ -286,13 +303,19 @@ h1{font-size:20px;margin:0}
   }
   function setRes(cls,t,n,m){cres.className="res "+cls;cres.innerHTML='<div class="t">'+t+'</div><div class="n">'+n+'</div><div class="s">'+m+'</div>';}
   function ccalc(){
-    var p=parseFloat(cp.value),u=parseFloat(cu.value),r=parseFloat(cr.value);
-    if(!(r>0)||isNaN(p)||isNaN(u)){setRes("idle","거스름돈","–",!(r>0)?"환율을 입력하세요":"가격과 달러를 입력하세요");cdet.hidden=true;return;}
+    var p=parseFloat(cp.value),u=parseFloat(cu.value),r=parseFloat(cr.value),k=S.rates.KRW,okr=r>0;
+    if(okr&&!isNaN(p)&&p>=0){
+      var need=p/r,h='<div><span>필요한 달러</span><span>$'+cf2(need)+'</span></div><div><span>달러 지폐로 낸다면</span><span>$'+Math.ceil(need)+'</span></div>';
+      if(k>0)h+='<div><span>한화 환산 (필요 금액)</span><span>약 '+Math.round(need*k).toLocaleString("en-US")+'원</span></div>';
+      cneed.innerHTML=h;cneed.hidden=false;
+    }else cneed.hidden=true;
+    if(!okr||isNaN(p)||isNaN(u)){setRes("idle","거스름돈","–",!okr?"환율을 입력하세요":"낸 달러를 입력하면 거스름돈이 나와요");cdet.hidden=true;return;}
     var paid=u*r,diff=paid-p;
     if(diff>=0)setRes("ok","거스름돈",cf2(diff)+" EGP","대략 "+Math.floor(diff).toLocaleString("en-US")+" EGP를 받으면 돼요");
     else setRes("bad","부족해요",cf2(-diff)+" EGP","약 $"+cf2(-diff/r)+" 더 필요해요");
-    cdet.hidden=false;
-    cdet.innerHTML='<div><span>낸 달러 환산</span><span>'+cf2(paid)+' EGP</span></div><div><span>물건 가격</span><span>'+cf2(p)+' EGP</span></div><div><span>가격(달러 환산)</span><span>$'+cf2(p/r)+'</span></div>';
+    var d='<div><span>낸 달러 환산</span><span>'+cf2(paid)+' EGP</span></div><div><span>물건 가격</span><span>'+cf2(p)+' EGP</span></div>';
+    if(k>0)d+='<div><span>낸 금액 한화</span><span>약 '+Math.round(u*k).toLocaleString("en-US")+'원</span></div>';
+    cdet.innerHTML=d;cdet.hidden=false;
   }
   [cp,cu].forEach(function(el){el.addEventListener("input",ccalc);});
   cr.addEventListener("input",function(){manual=true;syncRate();ccalc();});
@@ -302,6 +325,11 @@ h1{font-size:20px;margin:0}
   window.addEventListener("hashchange",route);
   $("toCalc").addEventListener("click",function(){location.hash="calc";});
   $("back").addEventListener("click",function(){try{history.replaceState(null,"",location.pathname);}catch(e){}route();});
+  function move(i,d){var j=i+d;if(j<0||j>=S.list.length)return;var t=S.list[i];S.list[i]=S.list[j];S.list[j]=t;buildRows();update();save();}
+  $("reo").addEventListener("click",function(){
+    var on=document.body.classList.toggle("reo");
+    $("reo").textContent=on?"✅ 순서 변경 끝":"↕️ 순서 변경";
+  });
   buildRows();update();status();route();
   if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}
   if(Date.now()-S.t>3600000)refresh();
