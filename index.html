@@ -59,6 +59,12 @@ h1{font-size:20px;margin:0}
 .it .t{flex:1}
 .it .t small{display:block;color:var(--muted);font-size:12px}
 .it input{width:22px;height:22px;accent-color:var(--accent)}
+.ov{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:24px}
+.ov[hidden]{display:none}
+.ovb{background:var(--card);color:var(--text);border-radius:18px;padding:24px;max-width:340px;width:100%;text-align:center}
+.ovb p{margin:0 0 16px;font-size:16px}
+.ovb button{width:100%;padding:14px;border:none;border-radius:12px;background:var(--accent);color:#fff;font-size:18px;font-weight:700;font-family:inherit}
+.ovb .x{background:transparent;color:var(--muted);font-size:14px;font-weight:400;margin-top:8px}
 </style>
 </head>
 <body>
@@ -72,6 +78,8 @@ h1{font-size:20px;margin:0}
   <button class="manage" id="manage" type="button">✏️ 통화 관리</button>
   <div class="hint">입력할 통화 칸을 누르고 금액을 쓰면 나머지가 바로 계산돼요.</div>
 </div>
+
+<div class="ov" id="ov" hidden><div class="ovb"><p id="ovt">환율 변환기를 홈 화면에 설치할까요?</p><button type="button" id="ovgo">⬇️ 설치하기</button><button type="button" class="x" id="ovx">나중에</button></div></div>
 
 <div class="sheet" id="sheet" hidden>
   <div class="panel">
@@ -211,6 +219,18 @@ h1{font-size:20px;margin:0}
   window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;ib.hidden=false;});
   ib.addEventListener("click",async function(){if(!dp)return;dp.prompt();try{await dp.userChoice;}catch(x){}dp=null;ib.hidden=true;});
   window.addEventListener("appinstalled",function(){ib.hidden=true;});
+  var ov=$("ov"),ot=$("ovt"),ob=$("ovgo"),ox=$("ovx");
+  function closeOv(){ov.hidden=true;try{history.replaceState(null,"",location.pathname);}catch(e){}}
+  ob.addEventListener("click",async function(){
+    if(dp){dp.prompt();try{await dp.userChoice;}catch(x){}dp=null;ib.hidden=true;closeOv();}
+    else{ot.textContent="오른쪽 위 ⋮ 메뉴에서 '앱 설치' 또는 '홈 화면에 추가'를 눌러 주세요.";}
+  });
+  ox.addEventListener("click",closeOv);
+  if(location.hash==="#install"&&!/KAKAOTALK/i.test(navigator.userAgent)&&!window.matchMedia("(display-mode: standalone)").matches){ov.hidden=false;}
+  if(/KAKAOTALK/i.test(navigator.userAgent)){
+    ib.hidden=false;ib.textContent="⬇️ 설치 (Chrome으로 이동)";
+    ib.addEventListener("click",function(){location.href="kakaotalk://web/openExternal?url="+encodeURIComponent(location.origin+location.pathname+"#install");});
+  }
   buildRows();update();status();
   if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}
   if(Date.now()-S.t>3600000)refresh();
