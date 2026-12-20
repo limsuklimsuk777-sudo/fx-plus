@@ -65,7 +65,7 @@ h1{font-size:20px;margin:0}
 <div class="app">
   <header>
     <h1>💱 환율 변환기</h1>
-    <button class="icon" id="refresh" type="button" aria-label="환율 새로고침">🔄</button>
+    <span><button class="icon" id="install" type="button" hidden style="font-size:14px;font-weight:700;color:var(--accent)">⬇️ 설치</button><button class="icon" id="refresh" type="button" aria-label="환율 새로고침">🔄</button></span>
   </header>
   <div class="upd" id="upd">업데이트 확인 중…</div>
   <div id="rows"></div>
@@ -207,6 +207,10 @@ h1{font-size:20px;margin:0}
     if(S.list.some(function(c){return !(S.rates[c]>0);}))refresh();
   });
 
+  var dp=null,ib=$("install");
+  window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;ib.hidden=false;});
+  ib.addEventListener("click",async function(){if(!dp)return;dp.prompt();try{await dp.userChoice;}catch(x){}dp=null;ib.hidden=true;});
+  window.addEventListener("appinstalled",function(){ib.hidden=true;});
   buildRows();update();status();
   if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}
   if(Date.now()-S.t>3600000)refresh();
