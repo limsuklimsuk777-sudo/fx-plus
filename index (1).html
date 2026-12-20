@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>환율 변환기</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#3f8fa6">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="claude:search" content="여러 나라 통화를 한 화면에서 바로 환산하는 환율 변환기 앱입니다. 한 통화에 금액을 입력하면 나머지 통화가 동시에 계산되고, 통화는 추가·삭제할 수 있으며 환율은 새로고침으로 갱신합니다. 환율 플러스 같은 모바일 환율 계산 앱과 비슷합니다.">
+<style>
+:root{
+  --bg:#dfe7ec;--row:#c3d4dc;--active:#454f54;--active-t:#fff;--card:#fff;--text:#1c2428;--muted:#5b6a72;--field:#ececec;--accent:#3f8fa6;--line:#b6c5cd;--bar:#cfd3d6;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#12171a;--row:#1d272c;--active:#3a454b;--active-t:#fff;--card:#1b2125;--text:#e8eef1;--muted:#98a7af;--field:#2a3338;--accent:#6cc0d8;--line:#2d383e;--bar:#242c31;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#12171a;--row:#1d272c;--active:#3a454b;--active-t:#fff;--card:#1b2125;--text:#e8eef1;--muted:#98a7af;--field:#2a3338;--accent:#6cc0d8;--line:#2d383e;--bar:#242c31;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;min-height:100vh}
+.app{max-width:480px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px}
+h1{font-size:20px;margin:0}
+.icon{border:none;background:transparent;color:var(--text);font-size:22px;padding:6px 10px;border-radius:10px;font-family:inherit}
+.icon:active{background:var(--bar)}
+.spin{animation:sp 1s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.upd{background:var(--bar);color:var(--muted);text-align:center;font-size:13px;padding:8px 12px}
+.row{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--row);border-bottom:1px solid var(--line)}
+.row.active{background:var(--active);color:var(--active-t)}
+.flag{font-size:30px;width:40px;text-align:center}
+.cur{flex:1;min-width:0}
+.cur select{font-size:20px;font-weight:700;background:transparent;color:inherit;border:none;padding:0;font-family:inherit;max-width:100%}
+.cur select option{color:#000}
+.cur .nm{font-size:12px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row input{width:52%;min-width:130px;font-size:24px;text-align:right;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--text);font-family:inherit}
+.row input:focus{outline:2px solid var(--accent)}
+.manage{display:block;width:calc(100% - 32px);margin:16px;padding:14px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;font-size:16px;font-family:inherit}
+.hint{font-size:12px;color:var(--muted);text-align:center;padding:0 16px 24px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.panel{background:var(--card);width:100%;max-width:480px;max-height:85%;border-radius:18px 18px 0 0;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0px)}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}
+.ph b{font-size:18px}
+.done{border:none;background:var(--accent);color:#fff;padding:8px 16px;border-radius:10px;font-size:15px;font-family:inherit}
+#q{margin:6px 16px 8px;padding:10px 12px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--text);font-family:inherit}
+#list{overflow:auto;padding:0 8px 12px}
+.it{display:flex;align-items:center;gap:10px;padding:10px 8px;border-bottom:1px solid var(--line);font-size:16px}
+.it .f{font-size:24px}
+.it .t{flex:1}
+.it .t small{display:block;color:var(--muted);font-size:12px}
+.it input{width:22px;height:22px;accent-color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>💱 환율 변환기</h1>
+    <button class="icon" id="refresh" type="button" aria-label="환율 새로고침">🔄</button>
+  </header>
+  <div class="upd" id="upd">업데이트 확인 중…</div>
+  <div id="rows"></div>
+  <button class="manage" id="manage" type="button">✏️ 통화 관리</button>
+  <div class="hint">입력할 통화 칸을 누르고 금액을 쓰면 나머지가 바로 계산돼요.</div>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="panel">
+    <div class="ph"><b>통화 관리</b><button class="done" id="done" type="button">완료</button></div>
+    <input id="q" type="search" placeholder="통화 검색 (예: 달러, EGP)">
+    <div id="list"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var CUR=[["USD","US","미국 달러"],["EUR","EU","유로"],["KRW","KR","대한민국 원"],["PLN","PL","폴란드 즐로티"],["CZK","CZ","체코 코루나"],["EGP","EG","이집트 파운드"],["GBP","GB","영국 파운드"],["JPY","JP","일본 엔"],["CNY","CN","중국 위안"],["CHF","CH","스위스 프랑"],["HUF","HU","헝가리 포린트"],["SEK","SE","스웨덴 크로나"],["NOK","NO","노르웨이 크로네"],["DKK","DK","덴마크 크로네"],["TRY","TR","튀르키예 리라"],["AED","AE","UAE 디르함"],["SAR","SA","사우디 리얄"],["THB","TH","태국 바트"],["VND","VN","베트남 동"],["SGD","SG","싱가포르 달러"],["HKD","HK","홍콩 달러"],["TWD","TW","대만 달러"],["AUD","AU","호주 달러"],["CAD","CA","캐나다 달러"],["NZD","NZ","뉴질랜드 달러"],["MXN","MX","멕시코 페소"],["BRL","BR","브라질 헤알"],["INR","IN","인도 루피"],["IDR","ID","인도네시아 루피아"],["PHP","PH","필리핀 페소"],["MYR","MY","말레이시아 링깃"],["ILS","IL","이스라엘 셰켈"],["RON","RO","루마니아 레우"],["UAH","UA","우크라이나 흐리우냐"]];
+  var INFO={};CUR.forEach(function(c){INFO[c[0]]=c;});
+  var KEY="fx-plus-v1";
+  var S={list:["PLN","EUR","USD","KRW","EGP","CZK","GBP"],base:"PLN",amount:24,
+    rates:{USD:1,PLN:4.1595,EUR:0.9376,KRW:1344.6,EGP:54.37,CZK:22.98,GBP:0.7851},t:0,src:"기본값"};
+  try{
+    var sv=JSON.parse(localStorage.getItem(KEY)||"null");
+    if(sv&&Array.isArray(sv.list)&&sv.rates){
+      var l=sv.list.filter(function(c){return INFO[c];});
+      if(l.length>=2){S.list=l;S.base=l.indexOf(sv.base)>=0?sv.base:l[0];S.amount=+sv.amount||0;
+        for(var k in sv.rates){if(sv.rates[k]>0)S.rates[k]=sv.rates[k];}S.t=sv.t||0;S.src=sv.src||"저장됨";}
+    }
+  }catch(e){}
+  var $=function(id){return document.getElementById(id)};
+  var rowsEl=$("rows"),updEl=$("upd"),refEl=$("refresh");
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+  function flag(cc){return String.fromCodePoint.apply(null,cc.split("").map(function(ch){return 127397+ch.charCodeAt(0)}));}
+  function val(c){var r=S.rates[c],rb=S.rates[S.base];if(!(r>0)||!(rb>0))return null;return S.amount/rb*r;}
+  function fmt(n,fixed){return n.toLocaleString("en-US",fixed?{minimumFractionDigits:2,maximumFractionDigits:2}:{maximumFractionDigits:2});}
+  function parse(s){var n=parseFloat(String(s).replace(/,/g,""));return isNaN(n)?0:n;}
+  function fmtDate(t){
+    var d=new Date(t),h=d.getHours(),ap=h<12?"오전":"오후",h12=h%12||12,m=("0"+d.getMinutes()).slice(-2);
+    return ap+" "+h12+":"+m+", "+d.getFullYear()+"년 "+(d.getMonth()+1)+"월 "+d.getDate()+"일";
+  }
+  function status(msg){
+    updEl.textContent=msg||(S.t?"업데이트: "+fmtDate(S.t)+" · "+S.src:"업데이트: 기본값 (🔄를 눌러 최신 환율로 갱신)");
+  }
+  function update(){
+    var ae=document.activeElement;
+    rowsEl.querySelectorAll(".row").forEach(function(row){
+      var c=row.dataset.c,inp=row.querySelector("input");
+      row.classList.toggle("active",c===S.base);
+      if(inp===ae)return;
+      var v=val(c);
+      inp.value=v==null?"–":fmt(v,c!==S.base);
+    });
+  }
+  function buildRows(){
+    rowsEl.innerHTML="";
+    S.list.forEach(function(c,i){
+      var row=document.createElement("div");row.className="row";row.dataset.c=c;
+      var fl=document.createElement("div");fl.className="flag";fl.textContent=flag(INFO[c][1]);
+      var cur=document.createElement("div");cur.className="cur";
+      var sel=document.createElement("select");
+      CUR.forEach(function(x){
+        var o=document.createElement("option");o.value=x[0];o.textContent=x[0];
+        if(x[0]===c)o.selected=true;
+        else if(S.list.indexOf(x[0])>=0)o.disabled=true;
+        sel.appendChild(o);
+      });
+      var nm=document.createElement("div");nm.className="nm";nm.textContent=INFO[c][2];
+      cur.appendChild(sel);cur.appendChild(nm);
+      var inp=document.createElement("input");inp.type="text";inp.inputMode="decimal";inp.autocomplete="off";
+      inp.addEventListener("focus",function(){
+        if(S.base!==c){var v=val(c);if(v!=null){S.base=c;S.amount=v;}update();save();}
+        setTimeout(function(){try{inp.select();}catch(e){}},0);
+      });
+      inp.addEventListener("input",function(){
+        S.amount=parse(inp.value);update();save();
+      });
+      inp.addEventListener("blur",function(){update();});
+      sel.addEventListener("change",function(){
+        var n=sel.value,old=S.list[i];
+        S.list[i]=n;if(S.base===old)S.base=n;
+        buildRows();update();save();
+        if(!(S.rates[n]>0))refresh();
+      });
+      row.appendChild(fl);row.appendChild(cur);row.appendChild(inp);rowsEl.appendChild(row);
+    });
+  }
+  async function viaApi(){
+    var r=await fetch("https://open.er-api.com/v6/latest/USD");var j=await r.json();
+    if(j.result!=="success"||!j.rates)throw new Error("api");
+    return {rates:j.rates,t:(j.time_last_update_unix||Date.now()/1000)*1000,src:"open.er-api.com"};
+  }
+  async function viaSample(){
+    var s=window.claude&&await window.claude.use("sample");
+    if(!s)throw new Error("nosample");
+    var codes=S.list.filter(function(c){return c!=="USD"}).join(", ");
+    var j=await s.json("Search the web for current market exchange rates: how many units of each currency equal 1 US dollar, for these currency codes: "+codes+". Reply with JSON only: {\"rates\":{\"EUR\":0.0},\"asOf\":\"short text\"} including every listed code.",
+      {webSearch:true,modelTier:"default",cache:false});
+    if(!j||!j.rates)throw new Error("bad");
+    return {rates:j.rates,t:Date.now(),src:"웹 검색"};
+  }
+  var busy=false;
+  async function refresh(){
+    if(busy)return;busy=true;refEl.innerHTML='<span class="spin">🔄</span>';status("환율을 가져오는 중…");
+    var res=null;
+    try{res=await viaApi();}catch(e){try{res=await viaSample();}catch(e2){}}
+    if(res){
+      var got=0;
+      for(var k in res.rates){var v=Number(res.rates[k]);if(INFO[k]&&v>0){S.rates[k]=v;got++;}}
+      S.rates.USD=1;
+      if(got){S.t=res.t;S.src=res.src;save();update();status();}
+      else status("환율을 가져오지 못했어요. 저장된 환율을 쓰고 있어요.");
+    }else status("환율을 가져오지 못했어요. 저장된 환율을 쓰고 있어요.");
+    busy=false;refEl.textContent="🔄";
+  }
+  refEl.addEventListener("click",refresh);
+
+  var sheet=$("sheet"),listEl=$("list"),q=$("q");
+  function drawList(){
+    var f=q.value.trim().toLowerCase();listEl.innerHTML="";
+    CUR.filter(function(c){return !f||c[0].toLowerCase().indexOf(f)>=0||c[2].toLowerCase().indexOf(f)>=0;}).forEach(function(c){
+      var it=document.createElement("label");it.className="it";
+      var fl=document.createElement("span");fl.className="f";fl.textContent=flag(c[1]);
+      var t=document.createElement("span");t.className="t";t.textContent=c[0];
+      var sm=document.createElement("small");sm.textContent=c[2];t.appendChild(sm);
+      var cb=document.createElement("input");cb.type="checkbox";cb.checked=S.list.indexOf(c[0])>=0;
+      cb.addEventListener("change",function(){
+        var i=S.list.indexOf(c[0]);
+        if(cb.checked){if(i<0)S.list.push(c[0]);}
+        else{if(S.list.length<=2){cb.checked=true;return;}S.list.splice(i,1);if(S.base===c[0])S.base=S.list[0];}
+      });
+      it.appendChild(fl);it.appendChild(t);it.appendChild(cb);listEl.appendChild(it);
+    });
+  }
+  $("manage").addEventListener("click",function(){q.value="";drawList();sheet.hidden=false;});
+  q.addEventListener("input",drawList);
+  $("done").addEventListener("click",function(){
+    sheet.hidden=true;buildRows();update();save();
+    if(S.list.some(function(c){return !(S.rates[c]>0);}))refresh();
+  });
+
+  buildRows();update();status();
+  if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}
+  if(Date.now()-S.t>3600000)refresh();
+})();
+</script>
+</body>
+</html>
